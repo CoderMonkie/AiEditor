@@ -114,6 +114,8 @@ export type AiEditorOptions = {
     contentRetentionKey?: string,
     lang?: string,
     editable?: boolean,
+    /** KAM_COLLAB_BUBBLE_MENUS：预注册编辑浮层，适用于先只读、后准入的实例。 */
+    registerEditableBubbleMenus?: boolean,
     i18n?: Record<string, Record<string, string>>,
     placeholder?: string,
     theme?: "light" | "dark",

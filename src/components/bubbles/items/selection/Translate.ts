@@ -73,19 +73,21 @@ ${t("ai-append")}</button>
 
     resultPanel.querySelector("#cancel")!.addEventListener("click", () => {
         holder.translateResultInstance?.hide()
-        holder.tippyInstance?.show()
+        if (holder.editor?.isEditable) holder.tippyInstance?.show()
     })
 
     resultPanel.querySelector("#append")!.addEventListener("click", () => {
         holder.translateResultInstance?.hide()
-        const {state: {selection, doc}} = holder.editor!
-        holder.editor?.commands.setTextSelection(TextSelection.create(doc, selection.to));
-        holder.editor?.insertMarkdown(resultPanel.querySelector("textarea")!.value)
+        if (!holder.editor?.isEditable) return;
+        const {state: {selection, doc}} = holder.editor
+        holder.editor.commands.setTextSelection(TextSelection.create(doc, selection.to));
+        holder.editor.insertMarkdown(resultPanel.querySelector("textarea")!.value)
     })
 
     resultPanel.querySelector("#replace")!.addEventListener("click", () => {
         holder.translateResultInstance?.hide()
-        holder.editor?.insertMarkdown(resultPanel.querySelector("textarea")!.value)
+        if (!holder.editor?.isEditable) return;
+        holder.editor.insertMarkdown(resultPanel.querySelector("textarea")!.value)
     })
 
 
@@ -158,6 +160,8 @@ export const Translate = {
             interactive: true,
             arrow: false,
         })
+        parentEle.trackEditablePopover(holder.translatePanelInstance);
+        if (holder.translateResultInstance) parentEle.trackEditablePopover(holder.translateResultInstance);
         return holder;
     },
 } as BubbleMenuItem

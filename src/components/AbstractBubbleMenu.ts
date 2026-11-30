@@ -12,6 +12,8 @@ export abstract class AbstractBubbleMenu extends HTMLElement implements AiEditor
     items: BubbleMenuItem[] = [];
     tippyInstance?: Instance;
     activeOnClick: boolean = true;
+    // 编辑子浮层：独立于主菜单挂载，收回编辑权时也要关闭。
+    private editablePopovers = new Set<Instance>();
 
     protected constructor() {
         super();
@@ -36,6 +38,7 @@ export abstract class AbstractBubbleMenu extends HTMLElement implements AiEditor
     }
 
     connectedCallback() {
+        this.destroyEditablePopovers();
         this.innerHTML = `
             <div class="aie-bubble-menu">
                ${this.items!.map((item) => {
@@ -96,7 +99,26 @@ export abstract class AbstractBubbleMenu extends HTMLElement implements AiEditor
     }
 
     onItemClick(item: BubbleMenuItem) {
+        if (!this.editor?.isEditable) return;
         item.onClick?.((this.editor as InnerEditor).aiEditor, this.tippyInstance!, this, item.holder);
+    }
+
+    /** 跟踪编辑子浮层：只在可写时打开，与主菜单一起收起。 */
+    trackEditablePopover(instance: Instance) {
+        const {onShow, onDestroy} = instance.props;
+        this.editablePopovers.add(instance);
+        instance.setProps({
+            onShow: (popover) => this.editor?.isEditable ? onShow(popover) : false,
+            onDestroy: (popover) => {
+                this.editablePopovers.delete(popover);
+                onDestroy(popover);
+            },
+        });
+    }
+
+    /** 释放当前编辑子浮层。 */
+    destroyEditablePopovers() {
+        this.editablePopovers.forEach((popover) => popover.destroy());
     }
 
     onTransaction(_transEvent: EditorEvents['transaction']) {
@@ -104,6 +126,9 @@ export abstract class AbstractBubbleMenu extends HTMLElement implements AiEditor
 
     // @ts-ignore
     onEditableChange(editable: boolean) {
+        if (editable) return;
+        this.tippyInstance?.hide();
+        this.editablePopovers.forEach((popover) => popover.hide());
     }
 
 }

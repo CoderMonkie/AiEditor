@@ -94,7 +94,7 @@ export class TableCellBackgroundColor {
     }
 
     handleColorSelect(color: string) {
-        if (this.editor) {
+        if (this.editor?.isEditable) {
             this.editor.chain()
                 .setCellAttribute('backgroundColor', color)
                 .run();
@@ -106,7 +106,7 @@ export class TableCellBackgroundColor {
     }
 
     handleDefaultColor() {
-        if (this.editor) {
+        if (this.editor?.isEditable) {
             this.editor.chain()
                 .setCellAttribute('backgroundColor', '')
                 .run();

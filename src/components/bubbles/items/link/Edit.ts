@@ -24,6 +24,7 @@ export const Edit = {
         `);
 
         popover.onConfirmClick((instance) => {
+            if (!editor.innerEditor.isEditable) return;
             const href = (instance.popper.querySelector("#href") as HTMLInputElement).value;
             if (href.trim() === "") {
                 editor.innerEditor.chain().focus().extendMarkRange('link')
@@ -57,5 +58,6 @@ export const Edit = {
         })
 
         popover.setTrigger(parentEle.querySelector("#edit")!, "right");
+        parentEle.trackEditablePopover(popover.tippyInstance!);
     }
 } as BubbleMenuItem;

@@ -34,6 +34,7 @@ export const ImageProperty = {
 
 
         popover.onConfirmClick((instance) => {
+            if (!editor.isEditable) return;
             const alt = (instance.popper.querySelector("#alt") as HTMLInputElement).value;
             const title = (instance.popper.querySelector("#title") as HTMLInputElement).value;
 
@@ -60,5 +61,6 @@ export const ImageProperty = {
         })
 
         popover.setTrigger(parentEle.querySelector("#imageProperty")!, "bottom");
+        parentEle.trackEditablePopover(popover.tippyInstance!);
     },
 } as BubbleMenuItem;

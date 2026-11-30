@@ -180,6 +180,7 @@ export class TableBubbleMenu extends AbstractBubbleMenu {
                                 statusElement.style.backgroundColor = color || '';
                             }
                         };
+                        menu.trackEditablePopover(instance);
                         instance.show();
                     } else if (isColorIcon) {
                         const currentColor = TableCellBackgroundColor.getLastUsedColor();

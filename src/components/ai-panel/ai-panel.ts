@@ -270,7 +270,7 @@ export class AiPanel extends HTMLElement {
 
         shadow.querySelector("#actionReplace")?.addEventListener("click", () => {
             const textarea = shadow.querySelector("textarea");
-            if (textarea?.value && this.editor) {
+            if (textarea?.value && this.editor?.isEditable) {
                 this.editor.insertMarkdown(textarea.value);
                 this.forceHideAiPanel();
             }
@@ -278,7 +278,7 @@ export class AiPanel extends HTMLElement {
 
         shadow.querySelector("#actionInsert")?.addEventListener("click", () => {
             const textarea = shadow.querySelector("textarea");
-            if (textarea?.value && this.editor) {
+            if (textarea?.value && this.editor?.isEditable) {
                 const { state: { selection, doc } } = this.editor;
                 this.editor.commands.setTextSelection(TextSelection.create(doc, selection.to));
                 this.editor.insertMarkdown(textarea.value);

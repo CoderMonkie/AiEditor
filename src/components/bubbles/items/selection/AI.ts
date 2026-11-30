@@ -94,6 +94,7 @@ export const AI = {
                 // Stop AI task when hiding
                 holder.aiClient?.stop();
                 setTimeout(() => {
+                    if (!innerEditor.isEditable) return;
                     const { state: { selection } } = innerEditor;
                     if (selection.from !== selection.to) {
                         tippyInstance?.show();
@@ -104,6 +105,7 @@ export const AI = {
             }
         });
 
+        parentEle.trackEditablePopover(holder.aiPanelInstance);
         return holder;
     },
 

@@ -36,7 +36,16 @@ function createBubbleMenu(name: string, options: BubbleMenuOptions) {
                     pluginKey: this.options.pluginKey,
                     editor: this.editor,
                     element: this.options.element,
-                    tippyOptions: this.options.tippyOptions,
+                    tippyOptions: {
+                        ...this.options.tippyOptions,
+                        onShow: (instance) => this.editor.isEditable
+                            ? this.options.tippyOptions?.onShow?.(instance)
+                            : false,
+                        onDestroy: (instance) => {
+                            (this.options.element as AbstractBubbleMenu).destroyEditablePopovers?.();
+                            this.options.tippyOptions?.onDestroy?.(instance);
+                        },
+                    },
                     updateDelay: this.options.updateDelay,
                     shouldShow: this.options.shouldShow,
                     updateAtMouseUp: this.options.updateAtMouseUp,
@@ -157,6 +166,9 @@ const createTableBubbleMenu = (aiEditor: AiEditor) => {
             placement: 'top',
             appendTo: aiEditor.container,
             arrow: false,
+            onCreate(instance: Instance) {
+                menuEl.instance = instance;
+            },
             getReferenceClientRect: (() => {
 // <<<<<<< HEAD
                 const selection = aiEditor.innerEditor.state.selection;
@@ -193,7 +205,8 @@ const createTableBubbleMenu = (aiEditor: AiEditor) => {
 
 export const getBubbleMenus = (aiEditor: AiEditor): Extensions => {
     const bubbleMenus: Extensions = [];
-    if (aiEditor.options.editable === false) {
+    // KAM_COLLAB_BUBBLE_MENUS：注册不代表可写，显示与操作以当前编辑状态为准。
+    if (aiEditor.options.editable === false && aiEditor.options.registerEditableBubbleMenus !== true) {
         return bubbleMenus;
     }
 

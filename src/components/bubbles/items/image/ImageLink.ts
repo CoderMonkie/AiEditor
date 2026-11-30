@@ -38,6 +38,7 @@ ${t("unlink")}`;
 
 
         popover.onConfirmClick((instance) => {
+            if (!editor.isEditable) return;
             const href = (instance.popper.querySelector("#href") as HTMLInputElement).value;
             if (href.trim() === "") {
                 editor.chain().updateAttributes("image", {
@@ -73,5 +74,6 @@ ${t("unlink")}`;
         })
 
         popover.setTrigger(parentEle.querySelector("#imageLink")!, "bottom");
+        parentEle.trackEditablePopover(popover.tippyInstance!);
     },
 } as BubbleMenuItem;
