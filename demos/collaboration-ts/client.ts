@@ -153,13 +153,15 @@ async function join(retry = false) {
       element: "#editor",
       documentName,
       contentRetention: false,
-      editable: role === "writer",
+      editable: false,
+      registerEditableBubbleMenus: role === "writer",
       draggable: false,
       toolbarKeys: role === "writer"
         ? ["undo", "redo", "divider", "bold", "italic", "underline", "divider", "bullet-list", "ordered-list"]
         : [],
       collaboration: { documentId, documentName, userName: name, session },
     });
+    if (role === "writer") editor.setEditable(true);
   } catch (error) {
     if (!session.getStatus().rejectionReason) session.disconnect();
     showJoinError(error);

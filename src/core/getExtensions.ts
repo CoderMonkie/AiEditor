@@ -12,7 +12,7 @@ import {LineHeightExt} from "../extensions/LineHeightExt.ts";
 import {TextAlign} from "@tiptap/extension-text-align";
 import {IndentExt} from "../extensions/IndentExt.ts";
 import {ImageExt} from "../extensions/ImageExt.ts";
-import {Table} from "@tiptap/extension-table";
+import {EditableTable} from "../extensions/EditableTable.ts";
 import {TableExt} from "../extensions/TableExt.ts";
 import {TableRow} from "@tiptap/extension-table-row";
 import {TableHeaderExt} from "../extensions/TableHeaderExt";
@@ -110,7 +110,8 @@ export const getExtensions = (editor: AiEditor, options: AiEditorOptions): Exten
                 uploader: options.image?.uploader || options.uploader,
                 uploaderEvent: options.image?.uploaderEvent,
             }),
-            Table.configure({
+            EditableTable.configure({
+                dynamicEditable: session?.requiresEditorAdmission === true,
                 resizable: true,
                 lastColumnResizable: true,
                 allowTableNodeSelection: true,

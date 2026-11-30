@@ -14,6 +14,7 @@ import {FindAndReplaceToolBox} from '../components/FindAndReplaceToolBox';
 import {OutlineView} from "../components/outline/OutlineView.ts";
 
 import {getExtensions} from "./getExtensions.ts";
+import {clearTableResizeHandle} from "../extensions/EditableTable.ts";
 
 import "../styles"
 // i18n
@@ -632,6 +633,9 @@ export class AiEditor {
         if (!this.innerEditor || this.innerEditor.isDestroyed) return;
         const editable = this.effectiveEditable();
         this.innerEditor.setEditable(editable, true);
+        if (!editable && this.collaborationSession?.requiresEditorAdmission) {
+            clearTableResizeHandle(this.innerEditor.view);
+        }
         this.eventComponents.forEach((ec) => {
             ec.onEditableChange(editable)
         })
