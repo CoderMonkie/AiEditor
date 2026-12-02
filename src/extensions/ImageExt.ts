@@ -2,15 +2,16 @@ import {
     Image
 } from '@tiptap/extension-image';
 import {NodeViewRendererProps, mergeAttributes} from "@tiptap/core";
-import {resize} from "../util/resize";
+import {bindImageResize, refreshImageResizeViews, resize} from "../util/resize";
 import {Plugin, PluginKey} from "@tiptap/pm/state";
 import {DecorationSet} from "prosemirror-view";
 import {TextSelection} from "prosemirror-state";
 import {uuid} from "../util/uuid.ts";
 import {createMediaDecoration} from "../util/decorations.ts";
 import {getUploader} from "../util/getUploader.ts";
+import {getWidthUnit} from "../util/getWidthUnit.ts";
 import {Uploader, UploaderEvent} from "../core/AiEditor.ts";
-import {getWidthUnit} from '../util/getWidthUnit.ts';
+// KAM_COLLAB_IMAGE_RESIZE：图片视图的权限刷新与拖动取消复用现有插件生命周期。
 
 declare module '@tiptap/core' {
     interface Commands<ReturnType> {
@@ -30,6 +31,7 @@ export interface ImageOptions {
     uploader?: Uploader,
     uploaderEvent?: UploaderEvent,
     uploadFormName?: string,
+    canResize?: () => boolean,
 }
 
 export type ImageAction = {
@@ -238,38 +240,43 @@ export const ImageExt = Image.extend<ImageOptions>({
 
         addNodeView() {
             return (props: NodeViewRendererProps) => {
-                const container = document.createElement('div')
-
-                const {src, width, height, align, alt} = props.node.attrs;
-                const imgWidth = getWidthUnit(width || this.options.defaultSize);
-                const wrapperStyle = imgWidth.indexOf("%") > 0 ? `style="width: ${imgWidth};"` : "";
-                const calcImgWidth = imgWidth.indexOf("%") > 0 ? `calc(100% - 2px)` : imgWidth;
-                container.classList.add(`align-${align}`)
-
-                if (!this.editor.isEditable) {
-                    container.innerHTML = `<div class="aie-resize-wrapper" ${wrapperStyle}>
-<img alt="${alt}" src="${props.node.attrs['data-src'] || src}" style="width: ${calcImgWidth}; height: ${height || 'auto'}" class="align-${align} resize-obj">
-</div>`
-                    return {
-                        dom: container,
-                    }
+                // KAM_COLLAB_IMAGE_RESIZE：原视图共用图片渲染；协作只附加可动态启停的手柄。
+                const canResize = this.options.canResize; // 会话缩放许可回调
+                const hasHandles = !!canResize || this.editor.isEditable; // 是否预装四角手柄
+                const container = document.createElement('div'); // 图片节点容器
+                container.innerHTML = `<div class="aie-resize-wrapper">
+                    ${hasHandles ? `<div class="aie-resize">
+                        <div class="aie-resize-btn-top-left" data-position="left" draggable="${!canResize}"></div>
+                        <div class="aie-resize-btn-top-right" data-position="right" draggable="${!canResize}"></div>
+                        <div class="aie-resize-btn-bottom-left" data-position="left" draggable="${!canResize}"></div>
+                        <div class="aie-resize-btn-bottom-right" data-position="right" draggable="${!canResize}"></div>
+                    </div>` : ''}
+                    <img class="resize-obj">
+                </div>`;
+                const wrapper = container.querySelector<HTMLDivElement>('.aie-resize-wrapper')!; // 图片布局外框
+                const image = wrapper.querySelector('img')!; // 图片展示元素
+                const renderImage = (node: NodeViewRendererProps['node']) => { // 渲染文档中的图片外观
+                    const {src, width, height, align, alt} = node.attrs; // 图片地址、宽高、对齐与替代文字
+                    const imgWidth = getWidthUnit(width || this.options.defaultSize); // 带单位的图片宽度
+                    const percentWidth = imgWidth.indexOf('%') > 0; // 是否按百分比宽度布局
+                    const source = node.attrs['data-src'] || src; // 图片实际加载地址
+                    container.className = `align-${align}`;
+                    image.className = `align-${align} resize-obj`;
+                    image.alt = alt || '';
+                    if (image.getAttribute('src') !== source) image.setAttribute('src', source);
+                    wrapper.style.width = percentWidth ? imgWidth : '';
+                    image.style.width = percentWidth ? 'calc(100% - 2px)' : imgWidth;
+                    image.style.height = height || 'auto';
+                };
+                renderImage(props.node);
+                if (canResize) {
+                    const handles = wrapper.querySelector<HTMLDivElement>('.aie-resize')!; // 四角缩放控制层
+                    return {dom: container, ...bindImageResize(props, wrapper, image, handles, renderImage, canResize)};
                 }
-
-                container.innerHTML = `
-                <div class="aie-resize-wrapper" ${wrapperStyle}>
-                    <div class="aie-resize">
-                        <div class="aie-resize-btn-top-left" data-position="left" draggable="true"></div>
-                        <div class="aie-resize-btn-top-right" data-position="right" draggable="true"></div>
-                        <div class="aie-resize-btn-bottom-left" data-position="left" draggable="true"></div>
-                        <div class="aie-resize-btn-bottom-right" data-position="right" draggable="true"></div>
-                    </div>
-                    <img alt="${alt}" src="${props.node.attrs['data-src'] || src}" style="width: ${calcImgWidth}; height: ${height || 'auto'}" class="align-${align} resize-obj">
-                </div>
-                `
-                resize(container, this.editor.view.dom, (attrs) => this.editor.commands.updateAttributes("image", attrs));
-                return {
-                    dom: container,
+                if (hasHandles) {
+                    resize(container, this.editor.view.dom, (attrs) => this.editor.commands.updateAttributes("image", attrs));
                 }
+                return {dom: container};
             }
         },
 
@@ -279,6 +286,7 @@ export const ImageExt = Image.extend<ImageOptions>({
             return [
                 new Plugin({
                     key: key,
+                    view: () => ({ update: () => refreshImageResizeViews(editor) }),
                     state: {
                         init: () => DecorationSet.empty,
                         apply: (tr, set) => {

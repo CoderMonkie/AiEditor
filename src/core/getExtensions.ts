@@ -104,6 +104,8 @@ export const getExtensions = (editor: AiEditor, options: AiEditorOptions): Exten
             ImageExt.configure({
                 allowBase64: typeof options.image?.allowBase64 === "undefined" ? true : options.image?.allowBase64,
                 defaultSize: options.image?.defaultSize || 350,
+                // KAM_COLLAB_IMAGE_RESIZE：图片缩放准入跟随当前会话写权限。
+                canResize: session ? () => session.canWrite() : undefined,
                 uploadUrl: options.image?.uploadUrl,
                 uploadHeaders: options.image?.uploadHeaders,
                 uploadFormName: options.image?.uploadFormName,
