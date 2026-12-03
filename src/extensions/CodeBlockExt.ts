@@ -1,5 +1,5 @@
 import {CodeBlockLowlight, CodeBlockLowlightOptions} from "@tiptap/extension-code-block-lowlight";
-import tippy from "tippy.js";
+import tippy, {type Instance} from "tippy.js";
 import {isActive} from "../util/isActive.ts";
 import {TextSelection} from "prosemirror-state";
 import {textblockTypeInputRule} from "../util/textblockTypeInputRule.ts";
@@ -427,62 +427,81 @@ export const CodeBlockExt = CodeBlockLowlight.extend<MyCodeBlockLowlightOptions>
         return (props) => {
             const container = document.createElement('div')
             container.classList.add("aie-codeblock-wrapper")
-            const {language} = props.node.attrs;
-
-            if (!this.editor.isEditable) {
-                container.innerHTML = `
-                <div class="aie-codeblock-tools" contenteditable="false">
-                    <div class="aie-codeblock-tools-lang" contenteditable="false" style="margin-right: 10px">${language || this.options.defaultLanguage}</div>
-                </div>
-                <pre class="hljs"><code></code></pre>
-                `
-                return {
-                    dom: container,
-                    contentDOM: container.querySelector("code")!,
-                }
-            }
-
-
+            let codeBlock = props.node; // 当前视图对应的代码块
+            const initiallyEditable = props.editor.isEditable; // 既有 AI 入口的创建条件
             container.innerHTML = `
                 <div class="aie-codeblock-tools" contenteditable="false">
-                    ${this.options.codeCommentsAi ? '<div class="aie-codeblock-tools-comments">' + t("codeblock-ai-auto-comment") + '</div>' : ''}
-                    ${this.options.codeExplainAi ? '<div class="aie-codeblock-tools-explain">' + t("codeblock-ai-code-explain") + '</div>' : ''}
-                    <div class="aie-codeblock-tools-lang" contenteditable="false"><span>${language || this.options.defaultLanguage}</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16L6 10H18L12 16Z"></path></svg></div>
+                    ${initiallyEditable && this.options.codeCommentsAi ? '<div class="aie-codeblock-tools-comments">' + t("codeblock-ai-auto-comment") + '</div>' : ''}
+                    ${initiallyEditable && this.options.codeExplainAi ? '<div class="aie-codeblock-tools-explain">' + t("codeblock-ai-code-explain") + '</div>' : ''}
+                    <div class="aie-codeblock-tools-lang" contenteditable="false"><span></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16L6 10H18L12 16Z"></path></svg></div>
                 </div>
                 <pre class="hljs"><code></code></pre>
-                `
+                `;
 
-            const createEL = () => {
-                const div = document.createElement("div") as HTMLDivElement;
-                div.classList.add("aie-codeblock-langs")
-                div.innerHTML = `
-                ${this.options.languages?.map((lang) => {
-                    return `<div class="aie-codeblock-langs-item" data-item="${lang.value}">${lang.name}</div>`
-                }).join("")}`
+            const contentDOM = container.querySelector('code')!; // 由编辑器管理的代码正文
+            const languageControl = container.querySelector<HTMLDivElement>('.aie-codeblock-tools-lang')!; // 语言选择入口
+            const languageLabel = languageControl.querySelector('span')!; // 当前语言标签
+            const languageArrow = languageControl.querySelector('svg')!; // 语言下拉箭头
+            let languageMenu: Instance | undefined; // 当前代码块的语言浮层
+            const canChooseLanguage = () => !props.editor.isDestroyed && props.editor.isEditable; // 实时语言修改许可
+            const renderLanguage = () => { // 刷新当前语言标签
+                languageLabel.textContent = codeBlock.attrs.language || this.options.defaultLanguage || '';
+            };
 
-                div.addEventListener("click", (event) => {
-                    const target: HTMLDivElement = (event.target as HTMLElement).closest('.aie-codeblock-langs-item')!;
-                    if (target) {
-                        const language = target.getAttribute("data-item")!;
-                        props.editor.chain().setCodeBlock({language: language}).run();
+            const createLanguageList = () => { // 创建原语言选项列表
+                const list = document.createElement('div'); // 语言列表容器
+                list.classList.add('aie-codeblock-langs');
+                for (const lang of this.options.languages) { // 可选语言配置
+                    const option = document.createElement('div'); // 单个语言选项
+                    option.className = 'aie-codeblock-langs-item';
+                    option.dataset.item = lang.value;
+                    option.textContent = lang.name;
+                    list.append(option);
+                }
+                list.addEventListener('click', (event) => { // 语言选项点击
+                    if (!canChooseLanguage() || !languageMenu?.state.isVisible) return;
+                    const item = (event.target as HTMLElement).closest('.aie-codeblock-langs-item'); // 点击的语言选项
+                    const language = item?.getAttribute('data-item'); // 所选语言
+                    const position = props.getPos(); // 当前代码块在正文中的位置
+                    if (!language || typeof position !== 'number') return;
+                    const {state, view} = props.editor; // 最新编辑器状态与视图
+                    if (state.doc.nodeAt(position) !== codeBlock) return;
+                    if (codeBlock.attrs.language !== language) {
+                        view.dispatch(state.tr.setNodeMarkup(position, undefined, {...codeBlock.attrs, language}));
                     }
+                    languageMenu.hide();
                 });
+                return list;
+            };
 
-                return div;
-            }
-
-            const instance = tippy(container.querySelector(".aie-codeblock-tools-lang")!, {
-                content: createEL(),
-                appendTo: props.editor.options.element,
-                placement: 'bottom-end',
-                trigger: 'click',
-                interactive: true,
-                arrow: false,
-                aria: {
-                    content: null,
-                    expanded: false,
-                },
-            });
+            // KAM_COLLAB_CODEBLOCK_LANGUAGE：同一代码块视图随编辑状态启停语言选择，不重建代码正文。
+            let languageEnabled: boolean | undefined; // 已应用到入口的编辑状态
+            const refreshLanguageControl = () => { // 同步语言入口及浮层的可用性
+                const editable = canChooseLanguage(); // 当前语言入口可用状态
+                if (languageEnabled === editable) return;
+                languageEnabled = editable;
+                languageArrow.style.display = editable ? '' : 'none';
+                languageControl.style.marginRight = editable ? '' : '10px';
+                if (!editable) {
+                    languageMenu?.disable();
+                } else if (languageMenu) {
+                    languageMenu.enable();
+                } else {
+                    languageMenu = tippy(languageControl, {
+                        content: createLanguageList(),
+                        appendTo: props.editor.options.element,
+                        placement: 'bottom-end',
+                        trigger: 'click',
+                        interactive: true,
+                        arrow: false,
+                        aria: {content: null, expanded: false},
+                        onShow: () => canChooseLanguage() ? undefined : false,
+                    });
+                }
+            };
+            renderLanguage();
+            refreshLanguageControl();
+            props.editor.on('update', refreshLanguageControl);
 
             container.querySelector(".aie-codeblock-tools-comments")
                 ?.addEventListener("click", (e: any) => {
@@ -500,9 +519,21 @@ export const CodeBlockExt = CodeBlockLowlight.extend<MyCodeBlockLowlightOptions>
 
             return {
                 dom: container,
-                contentDOM: container.querySelector("code")!,
+                contentDOM,
+                update: (nextBlock) => { // 接收本地或远端更新后的代码块
+                    if (nextBlock.type !== codeBlock.type) return false;
+                    if (nextBlock.attrs.language !== codeBlock.attrs.language) {
+                        codeBlock = nextBlock;
+                        renderLanguage();
+                    } else {
+                        codeBlock = nextBlock;
+                    }
+                    return true;
+                },
+                ignoreMutation: (mutation) => mutation.type !== 'selection' && !contentDOM.contains(mutation.target), // 工具栏变化不解析为正文
                 destroy: () => {
-                    instance.destroy();
+                    props.editor.off('update', refreshLanguageControl);
+                    languageMenu?.destroy();
                 },
             }
         }
